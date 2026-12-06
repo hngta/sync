@@ -3,9 +3,6 @@ on:
   schedule:
     - cron: '17 1 * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/sunnypilot.yml']
 permissions: {}
 concurrency:
   group: sunny-pilot-sp-release-sync
