@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: '17 1 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/sunnypilot.yml']
 permissions: {}
 concurrency:
   group: sunny-pilot-sp-release-sync
@@ -25,5 +28,5 @@ jobs:
       - name: Sync and verify sp-release
         shell: bash
         env:
-          SYNC_TOKEN: ${ secrets.SP_RELEASE_SYNC_TOKEN }
+          SYNC_TOKEN: ${{ secrets.SP_RELEASE_SYNC_TOKEN }}
         run: bash "$RUNNER_TEMP/sync-sunnypilot.sh"
