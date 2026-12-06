@@ -1,0 +1,32 @@
+name: DragonPilot dp-release sync
+on:
+  schedule:
+    - cron: '37 1 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dragonpilot.yml']
+permissions: {}
+concurrency:
+  group: dragonpilot-dp-release-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Load approved sync script from dp
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          commit=782da04d9247f7b9b527acf13a18546a6fe1ac8f
+          git init --bare --quiet "$RUNNER_TEMP/sync-source.git"
+          git -C "$RUNNER_TEMP/sync-source.git" -c credential.helper= fetch --no-tags --depth=1 https://github.com/hngta/sync.git "$commit"
+          test "$(git -C "$RUNNER_TEMP/sync-source.git" rev-parse FETCH_HEAD)" = "$commit"
+          git -C "$RUNNER_TEMP/sync-source.git" show "$commit:sync-dragonpilot.sh" > "$RUNNER_TEMP/sync-dragonpilot.sh"
+      - name: Sync and verify dp-release
+        shell: bash
+        env:
+          SYNC_TOKEN: ${{ secrets.SP_RELEASE_SYNC_TOKEN }}
+        run: bash "$RUNNER_TEMP/sync-dragonpilot.sh"
