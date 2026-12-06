@@ -1,0 +1,29 @@
+name: SunnyPilot sp-release sync
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: sunny-pilot-sp-release-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Load approved sync script from sp
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          commit=9a68820b3183d756fbea9c4e01a63f0db3896387
+          git init --bare --quiet "$RUNNER_TEMP/sync-source.git"
+          git -C "$RUNNER_TEMP/sync-source.git" -c credential.helper= fetch --no-tags --depth=1 https://github.com/hngta/sync.git "$commit"
+          test "$(git -C "$RUNNER_TEMP/sync-source.git" rev-parse FETCH_HEAD)" = "$commit"
+          git -C "$RUNNER_TEMP/sync-source.git" show "$commit:sync-sunnypilot.sh" > "$RUNNER_TEMP/sync-sunnypilot.sh"
+      - name: Sync and verify sp-release
+        shell: bash
+        env:
+          SYNC_TOKEN: ${ secrets.SP_RELEASE_SYNC_TOKEN }
+        run: bash "$RUNNER_TEMP/sync-sunnypilot.sh"
