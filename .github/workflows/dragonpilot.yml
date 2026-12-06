@@ -3,9 +3,6 @@ on:
   schedule:
     - cron: '37 1 * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/dragonpilot.yml']
 permissions: {}
 concurrency:
   group: dragonpilot-dp-release-sync
