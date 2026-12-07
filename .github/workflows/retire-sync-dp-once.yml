@@ -1,0 +1,43 @@
+name: Retire sync dp branch once
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retire-sync-dp-once.yml']
+permissions:
+  contents: write
+jobs:
+  retire:
+    if: github.repository == 'hngta/sync'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify SP-only script and remove only the retired dp ref
+        shell: bash
+        env:
+          SYNC_REPO_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export GIT_TERMINAL_PROMPT=0
+          remote=https://github.com/hngta/sync.git
+          git init --bare --quiet "$RUNNER_TEMP/retire.git"
+          cd "$RUNNER_TEMP/retire.git"
+          git fetch --no-tags --depth=1 "$remote" bdd338e5867f69c2db3c8d477257957e2d7cbc49
+          git show FETCH_HEAD:sync-release-to-dev.sh > "$RUNNER_TEMP/clean-op.sh"
+          bash -n "$RUNNER_TEMP/clean-op.sh"
+          rc=0
+          bash "$RUNNER_TEMP/clean-op.sh" dp || rc=$?
+          test "$rc" = 2
+          old=782da04d9247f7b9b527acf13a18546a6fe1ac8f
+          branch=refs/heads/dp
+          test "$(git ls-remote --refs "$remote" "$branch")" = "$old"$'\t'"$branch"
+          cat > "$RUNNER_TEMP/retire-askpass" <<'SH'
+          #!/usr/bin/env bash
+          case "$1" in
+            Username*) printf '%s\n' x-access-token ;;
+            Password*) printf '%s\n' "$SYNC_REPO_TOKEN" ;;
+            *) exit 1 ;;
+          esac
+          SH
+          chmod 700 "$RUNNER_TEMP/retire-askpass"
+          GIT_ASKPASS="$RUNNER_TEMP/retire-askpass" git -c credential.helper= -c push.followTags=false push --porcelain --force-with-lease="$branch:$old" "$remote" ":$branch"
+          test -z "$(git ls-remote --refs "$remote" "$branch")"
