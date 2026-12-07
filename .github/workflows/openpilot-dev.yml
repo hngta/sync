@@ -20,7 +20,7 @@ jobs:
         run: |
           set -euo pipefail
           export GIT_TERMINAL_PROMPT=0
-          commit=3c044c6370b908bc461ca1e26ee538a16af6ddcb
+          commit=bdd338e5867f69c2db3c8d477257957e2d7cbc49
           git init --bare --quiet "$RUNNER_TEMP/op-source.git"
           git -C "$RUNNER_TEMP/op-source.git" -c credential.helper= fetch --no-tags --depth=1 https://github.com/hngta/sync.git "$commit"
           test "$(git -C "$RUNNER_TEMP/op-source.git" rev-parse FETCH_HEAD)" = "$commit"
