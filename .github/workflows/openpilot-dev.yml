@@ -15,18 +15,19 @@ jobs:
       group: apply-release-to-sp-dev
       cancel-in-progress: false
     steps:
-      - name: Load approved op script
+      - name: Load op files at this workflow revision
         shell: bash
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           set -euo pipefail
           export GIT_TERMINAL_PROMPT=0
-          commit=bdd338e5867f69c2db3c8d477257957e2d7cbc49
-          git init --bare --quiet "$RUNNER_TEMP/op-source.git"
-          git -C "$RUNNER_TEMP/op-source.git" -c credential.helper= fetch --no-tags --depth=1 https://github.com/hngta/sync.git "$commit"
-          test "$(git -C "$RUNNER_TEMP/op-source.git" rev-parse FETCH_HEAD)" = "$commit"
-          git -C "$RUNNER_TEMP/op-source.git" show "$commit:sync-release-to-dev.sh" > "$RUNNER_TEMP/sync-release-to-dev.sh"
+          git init --bare --quiet "$RUNNER_TEMP/sync-source.git"
+          git -C "$RUNNER_TEMP/sync-source.git" -c credential.helper= fetch --no-tags --depth=1 https://github.com/hngta/sync.git "$WORKFLOW_SHA"
+          test "$(git -C "$RUNNER_TEMP/sync-source.git" rev-parse FETCH_HEAD)" = "$WORKFLOW_SHA"
+          git -C "$RUNNER_TEMP/sync-source.git" archive FETCH_HEAD op | tar -xf - -C "$RUNNER_TEMP"
       - name: Apply sp-release to sp-dev
         shell: bash
         env:
           SYNC_TOKEN: ${{ secrets.SP_RELEASE_SYNC_TOKEN }}
-        run: bash "$RUNNER_TEMP/sync-release-to-dev.sh" sp
+        run: bash "$RUNNER_TEMP/op/sync-release-to-dev.sh"
