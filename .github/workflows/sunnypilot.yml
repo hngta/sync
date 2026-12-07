@@ -12,18 +12,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Load approved sync script from sp
+      - name: Load sp files at this workflow revision
         shell: bash
+        env:
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           set -euo pipefail
           export GIT_TERMINAL_PROMPT=0
-          commit=9a68820b3183d756fbea9c4e01a63f0db3896387
           git init --bare --quiet "$RUNNER_TEMP/sync-source.git"
-          git -C "$RUNNER_TEMP/sync-source.git" -c credential.helper= fetch --no-tags --depth=1 https://github.com/hngta/sync.git "$commit"
-          test "$(git -C "$RUNNER_TEMP/sync-source.git" rev-parse FETCH_HEAD)" = "$commit"
-          git -C "$RUNNER_TEMP/sync-source.git" show "$commit:sync-sunnypilot.sh" > "$RUNNER_TEMP/sync-sunnypilot.sh"
+          git -C "$RUNNER_TEMP/sync-source.git" -c credential.helper= fetch --no-tags --depth=1 https://github.com/hngta/sync.git "$WORKFLOW_SHA"
+          test "$(git -C "$RUNNER_TEMP/sync-source.git" rev-parse FETCH_HEAD)" = "$WORKFLOW_SHA"
+          git -C "$RUNNER_TEMP/sync-source.git" archive FETCH_HEAD sp | tar -xf - -C "$RUNNER_TEMP"
       - name: Sync and verify sp-release
         shell: bash
         env:
           SYNC_TOKEN: ${{ secrets.SP_RELEASE_SYNC_TOKEN }}
-        run: bash "$RUNNER_TEMP/sync-sunnypilot.sh"
+        run: bash "$RUNNER_TEMP/sp/sync-sunnypilot.sh"
