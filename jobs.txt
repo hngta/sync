@@ -5,3 +5,4 @@ Falseclock/sunnyconf main hngta/sunnyconf main
 hngta/sunnyconf main hngta/sunnyconf dev
 sunnypilot/sunnypilot master hngta/openpilot sp-release
 hngta/openpilot sp-release hngta/openpilot sp-dev
+hngta/openpilot sp-dev hngta/openpilot sp-dev-unsafe
