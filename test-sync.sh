@@ -26,6 +26,7 @@ echo upstream > upstream/source.git/shared
 source_git commit -qam upstream
 printf '# test\r\n\nupstream/source main local/target main  \r\nlocal/target main local/target dev' > jobs.txt
 bash sync.sh
+grep -Fq '2 succeeded, 0 failed, 2 total' "$GITHUB_STEP_SUMMARY"
 test "$(target_git rev-parse main)" = "$(source_git rev-parse main)"
 merged="$(target_git rev-parse dev)"
 test "$(target_git rev-parse dev^1)" = "$(source_git rev-parse dev)"
@@ -38,16 +39,30 @@ echo update > upstream/source.git/shared
 source_git commit -qam update
 printf '\ninvalid job\n' >> jobs.txt
 if bash sync.sh; then exit 1; fi
-test "$(target_git rev-parse main)" = "$(source_git rev-parse main^)"
+test "$(target_git rev-parse main)" = "$(source_git rev-parse main)"
+grep -Fq '2 succeeded, 1 failed, 3 total' "$GITHUB_STEP_SUMMARY"
+grep -Fq 'Invalid configuration' "$GITHUB_STEP_SUMMARY"
 echo 'upstream/source main local/target main' > jobs.txt
 bash sync.sh
 test "$(target_git rev-parse main)" = "$(source_git rev-parse main)"
 
+merged="$(target_git rev-parse dev)"
 source_git switch -q dev
 echo conflict > upstream/source.git/shared
 source_git commit -qam conflict
-printf 'upstream/source dev local/target dev\nupstream/source main local/target skipped\n' > jobs.txt
+printf 'upstream/source dev local/target dev\nupstream/source main local/target continued\n' > jobs.txt
 if bash sync.sh; then exit 1; fi
 test "$(target_git rev-parse dev)" = "$merged"
-if target_git show-ref --verify --quiet refs/heads/skipped; then exit 1; fi
+test "$(target_git rev-parse continued)" = "$(source_git rev-parse main)"
+grep -Fq '1 succeeded, 1 failed, 2 total' "$GITHUB_STEP_SUMMARY"
+
+: > "$GITHUB_STEP_SUMMARY"
+printf 'upstream/source missing local/target bad\nupstream/source main local/target next\n' >> jobs.txt
+if bash sync.sh; then exit 1; fi
+test "$(target_git rev-parse next)" = "$(source_git rev-parse main)"
+grep -Fq '2 succeeded, 2 failed, 4 total' "$GITHUB_STEP_SUMMARY"
+grep -Fq 'local/target:dev — ❌ Failed' "$GITHUB_STEP_SUMMARY"
+grep -Fq 'local/target:continued — ✅ Already up to date' "$GITHUB_STEP_SUMMARY"
+grep -Fq 'local/target:bad — ❌ Failed' "$GITHUB_STEP_SUMMARY"
+grep -Fq 'local/target:next — ✅ Synced' "$GITHUB_STEP_SUMMARY"
 echo 'All sync tests passed.'

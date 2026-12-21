@@ -2,7 +2,7 @@
 set -euo pipefail
 export GIT_TERMINAL_PROMPT=0 LC_ALL=C
 
-# Validate the entire file before making any remote changes.
+lines=()
 jobs=()
 line_no=0
 repo_pattern='^[a-zA-Z0-9-]+/[a-zA-Z0-9_.-]+$'
@@ -16,10 +16,12 @@ while IFS= read -r line || [[ -n $line ]]; do
   ((++line_no))
   read -r src from dst to extra <<< "${line%$'\r'}"
   [[ -z $src || $src == '#'* ]] && continue
+  lines+=("$line_no")
   if [[ -n $extra ]] || ! valid_repo "$src" || ! valid_repo "$dst" ||
      ! valid_branch "$from" || ! valid_branch "$to"; then
     echo "::error file=jobs.txt,line=$line_no::Expected: owner/repo source_branch owner/repo target_branch"
-    exit 1
+    jobs+=("")
+    continue
   fi
   jobs+=("$src $from $dst $to")
 done < "$(dirname -- "${BASH_SOURCE[0]}")/jobs.txt"
@@ -39,10 +41,11 @@ chmod 700 "$work/askpass"
 summary() { printf '%s\n' "$*" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
 
 merge_job() (
+  set -e
   local src=$1 from=$2 dst=$3 to=$4
   local target="https://github.com/$dst.git" ref="refs/heads/$to"
   local source_sha dest_sha result tree remote_line verified rc=0
-  summary "### $src:$from → $dst:$to"
+  echo "### $src:$from → $dst:$to"
   git init --bare --quiet "$work/repo-$5"
   cd "$work/repo-$5"
   git -c credential.helper= fetch --no-tags "https://github.com/$src.git" "refs/heads/$from"
@@ -58,7 +61,7 @@ merge_job() (
         exit 1
       fi
       if git merge-base --is-ancestor "$source_sha" "$dest_sha"; then
-        summary "Already contains $source_sha. No push."
+        echo "Already up to date: $dest_sha" > "$work/status"
         exit 0
       fi
       if ! git merge-base --is-ancestor "$dest_sha" "$source_sha"; then
@@ -72,7 +75,7 @@ merge_job() (
       fi
       git merge-base --is-ancestor "$dest_sha" "$result"
       ;;
-    2) summary "Creating $ref at $source_sha." ;;
+    2) echo "Creating $ref at $source_sha." ;;
     *) echo "::error::Cannot read target (Git exit code $rc)."; exit "$rc" ;;
   esac
   git merge-base --is-ancestor "$source_sha" "$result"
@@ -84,11 +87,38 @@ merge_job() (
     echo "::error::Post-push verification failed; expected $result."
     exit 1
   fi
-  summary "Verified $result containing $source_sha."
+  echo "Synced: $result" > "$work/status"
 )
 
+failed=0
+rows=()
 for i in "${!jobs[@]}"; do
-  read -r src from dst to <<< "${jobs[i]}"
-  merge_job "$src" "$from" "$dst" "$to" "$i"
-  rm -rf -- "$work/repo-$i"
+  if [[ -z ${jobs[i]} ]]; then
+    job="Invalid configuration"
+    rc=1
+  else
+    read -r src from dst to <<< "${jobs[i]}"
+    job="$src:$from → $dst:$to"
+    # Using merge_job in an if/|| condition would disable errexit inside it.
+    set +e
+    merge_job "$src" "$from" "$dst" "$to" "$i"
+    rc=$?
+    set -e
+    rm -rf -- "$work/repo-$i"
+  fi
+  if (( rc == 0 )); then
+    status="✅ $(<"$work/status")"
+  else
+    ((++failed))
+    status="❌ Failed (exit $rc)"
+    echo "::error file=jobs.txt,line=${lines[i]}::Sync failed (exit $rc)"
+  fi
+  rows+=("- Line ${lines[i]}: $job — $status")
 done
+
+total=${#jobs[@]}
+summary "## Branch sync: $((total - failed)) succeeded, $failed failed, $total total"
+for row in "${rows[@]}"; do
+  summary "$row"
+done
+exit "$((failed > 0))"
