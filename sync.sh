@@ -26,8 +26,15 @@ while IFS= read -r line || [[ -n $line ]]; do
   jobs+=("$src $from $dst $to")
 done < "$(dirname -- "${BASH_SOURCE[0]}")/jobs.txt"
 
+cleanup() {
+  if ! rm -rf -- "$1"; then
+    sleep 1
+    rm -rf -- "$1" || echo "::warning::Could not remove temporary directory $1"
+  fi
+}
+
 work="$(mktemp -d)"
-trap 'rm -rf -- "$work"' EXIT
+trap 'cleanup "$work"' EXIT
 cat > "$work/askpass" <<'SH'
 #!/usr/bin/env bash
 case "$1" in
@@ -48,6 +55,8 @@ merge_job() (
   echo "### $src:$from → $dst:$to"
   git init --bare --quiet "$work/repo-$5"
   cd "$work/repo-$5"
+  # Keep automatic maintenance from writing to the repo during cleanup.
+  git config maintenance.auto false
   git -c credential.helper= fetch --no-tags "https://github.com/$src.git" "refs/heads/$from"
   source_sha="$(git rev-parse --verify 'FETCH_HEAD^{commit}')"
   result=$source_sha
@@ -104,7 +113,7 @@ for i in "${!jobs[@]}"; do
     merge_job "$src" "$from" "$dst" "$to" "$i"
     rc=$?
     set -e
-    rm -rf -- "$work/repo-$i"
+    cleanup "$work/repo-$i"
   fi
   if (( rc == 0 )); then
     status="✅ $(<"$work/status")"

@@ -65,4 +65,22 @@ grep -Fq 'local/target:dev — ❌ Failed' "$GITHUB_STEP_SUMMARY"
 grep -Fq 'local/target:continued — ✅ Already up to date' "$GITHUB_STEP_SUMMARY"
 grep -Fq 'local/target:bad — ❌ Failed' "$GITHUB_STEP_SUMMARY"
 grep -Fq 'local/target:next — ✅ Synced' "$GITHUB_STEP_SUMMARY"
+# Simulate persistent cleanup errors for the first repo and the EXIT trap.
+mkdir bin
+cat > bin/rm <<'SH'
+#!/usr/bin/env bash
+case "${!#}" in
+  */repo-1) exec /bin/rm "$@" ;;
+  */repo-0|*/sync-tmp/tmp.*) exit 1 ;;
+  *) exec /bin/rm "$@" ;;
+esac
+SH
+chmod +x bin/rm
+mkdir sync-tmp
+: > "$GITHUB_STEP_SUMMARY"
+printf 'upstream/source main local/target main\nupstream/source main local/target last\n' > jobs.txt
+PATH="$work/bin:$PATH" TMPDIR="$work/sync-tmp" bash sync.sh > cleanup.log
+grep -Fq '::warning::Could not remove' cleanup.log
+grep -Fq '2 succeeded, 0 failed, 2 total' "$GITHUB_STEP_SUMMARY"
+test "$(target_git rev-parse last)" = "$(source_git rev-parse main)"
 echo 'All sync tests passed.'
