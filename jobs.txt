@@ -1,4 +1,5 @@
 # Source repository   Source branch   Target repository   Target branch
+sunnypilot/sunnypilot-models gh-pages hngta/sunnymodels main
 sunnypilot/sunnylink-frontend main hngta/sunnylink main
 hngta/sunnylink main hngta/sunnylink dev
 Falseclock/sunnyconf main hngta/sunnyconf main
