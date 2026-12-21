@@ -1,18 +1,18 @@
-name: SunnyPilot sp-release sync
+name: Merge branches from jobs.txt
 on:
   schedule:
     - cron: '17 1 * * *'
   workflow_dispatch:
 permissions: {}
 concurrency:
-  group: sunny-pilot-sp-release-sync
+  group: branch-sync
   cancel-in-progress: false
 jobs:
   sync:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Load sp files at this workflow revision
+      - name: Load sync files at this workflow revision
         shell: bash
         env:
           WORKFLOW_SHA: ${{ github.workflow_sha }}
@@ -22,9 +22,9 @@ jobs:
           git init --bare --quiet "$RUNNER_TEMP/sync-source.git"
           git -C "$RUNNER_TEMP/sync-source.git" -c credential.helper= fetch --no-tags --depth=1 https://github.com/hngta/sync.git "$WORKFLOW_SHA"
           test "$(git -C "$RUNNER_TEMP/sync-source.git" rev-parse FETCH_HEAD)" = "$WORKFLOW_SHA"
-          git -C "$RUNNER_TEMP/sync-source.git" archive FETCH_HEAD sp | tar -xf - -C "$RUNNER_TEMP"
-      - name: Sync and verify sp-release
+          git -C "$RUNNER_TEMP/sync-source.git" archive FETCH_HEAD jobs.txt sync.sh | tar -xf - -C "$RUNNER_TEMP"
+      - name: Merge and verify branches in order
         shell: bash
         env:
           SYNC_TOKEN: ${{ secrets.SP_RELEASE_SYNC_TOKEN }}
-        run: bash "$RUNNER_TEMP/sp/sync-sunnypilot.sh"
+        run: bash "$RUNNER_TEMP/sync.sh"

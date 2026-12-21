@@ -1,0 +1,7 @@
+# Source repository   Source branch   Target repository   Target branch
+sunnypilot/sunnylink-frontend main hngta/sunnylink main
+hngta/sunnylink main hngta/sunnylink dev
+Falseclock/sunnyconf main hngta/sunnyconf main
+hngta/sunnyconf main hngta/sunnyconf dev
+sunnypilot/sunnypilot master hngta/openpilot sp-release
+hngta/openpilot sp-release hngta/openpilot sp-dev
