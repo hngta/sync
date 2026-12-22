@@ -1,7 +1,7 @@
 name: Merge branches from jobs.txt
 on:
   schedule:
-    - cron: '17 1 * * *'
+    - cron: '0 1 * * *'
   workflow_dispatch:
 permissions: {}
 concurrency:

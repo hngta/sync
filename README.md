@@ -20,7 +20,7 @@ update failed. The log and Actions summary list each result. Up-to-date branches
 count as successes; any failure makes the workflow fail after the last job.
 
 [GitHub Actions](.github/workflows/sync.yml) loads the script and jobs from the
-workflow revision daily at 09:17 Asia/Shanghai or on manual dispatch. Repositories
+workflow revision daily at 09:00 Asia/Shanghai or on manual dispatch. Repositories
 must be publicly readable. The existing `SP_RELEASE_SYNC_TOKEN` secret needs
 write access to every target repository, including permission to update workflow
 files if those change.
